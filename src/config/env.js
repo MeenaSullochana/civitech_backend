@@ -12,6 +12,28 @@ const env = {
   clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',
 };
 
+// Always allow the production Netlify app + local Vite, plus anything in CLIENT_URL.
+env.corsOrigins = [
+  ...String(env.clientUrl)
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean),
+  'https://civi-tech.netlify.app',
+  'http://localhost:5173',
+].filter((v, i, a) => a.indexOf(v) === i);
+
+
+// Always allow the production Netlify app + local Vite, plus anything in CLIENT_URL.
+env.corsOrigins = [
+  ...String(env.clientUrl)
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean),
+  'https://civi-tech.netlify.app',
+  'http://localhost:5173',
+].filter((v, i, a) => a.indexOf(v) === i);
+
+
 if (env.nodeEnv === 'production' && env.jwtSecret === 'insecure-dev-secret') {
   throw new Error('JWT_SECRET must be set in production');
 }

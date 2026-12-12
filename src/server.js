@@ -12,8 +12,22 @@ const { startScheduler } = require('./services/scheduler');
 
 const app = express();
 
-app.use(helmet());
-app.use(cors({ origin: env.clientUrl.split(',').map((s) => s.trim()), credentials: true }));
+app.use(
+  helmet({
+    // Allow the Netlify frontend to call this API from another origin
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+  })
+);
+app.use(
+  cors({
+    origin(origin, cb) {
+      // Non-browser clients (curl, Render health checks) send no Origin
+      if (!origin || env.corsOrigins.includes(origin)) return cb(null, true);
+      return cb(new Error(`CORS blocked for origin: ${origin}`));
+    },
+    credentials: true,
+  })
+);
 app.use(express.json({ limit: '1mb' }));
 if (env.nodeEnv !== 'test') app.use(morgan('dev'));
 
