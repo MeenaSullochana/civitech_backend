@@ -226,13 +226,11 @@ router.post('/:id/send', async (req, res) => {
   const subject = req.body?.subject?.trim() || `${quote.title || 'Quotation'} ${quote.number}`;
   const message = req.body?.message?.trim() || quoteEmailText(quote, company);
 
-  let pdfBuffer;
+  let pdfBuffer = null;
   try {
-    pdfBuffer = await buildQuotePdf(quote, company);
+    pdfBuffer = await buildQuotePdf(quote.toObject ? quote.toObject() : quote, company);
   } catch (err) {
-    const e = new Error(err.message || 'Failed to generate quotation PDF');
-    e.status = 500;
-    throw e;
+    console.error('[quotes/send] PDF failed, sending email without attachment:', err.message);
   }
 
   const transporter = nodemailer.createTransport({
@@ -240,6 +238,9 @@ router.post('/:id/send', async (req, res) => {
     port: s.smtpPort,
     secure: s.smtpPort === 465,
     auth: { user: s.enquiryEmail, pass: decrypt(s.appPasswordEnc) },
+    connectionTimeout: 20000,
+    greetingTimeout: 15000,
+    socketTimeout: 30000,
   });
 
   try {
@@ -249,15 +250,18 @@ router.post('/:id/send', async (req, res) => {
       subject,
       text: message,
       html: quoteEmailHtml(quote, company),
-      attachments: [
-        {
-          filename: `${quote.number || 'quotation'}.pdf`,
-          content: pdfBuffer,
-          contentType: 'application/pdf',
-        },
-      ],
+      attachments: pdfBuffer
+        ? [
+            {
+              filename: `${quote.number || 'quotation'}.pdf`,
+              content: pdfBuffer,
+              contentType: 'application/pdf',
+            },
+          ]
+        : [],
     });
   } catch (err) {
+    console.error('[quotes/send] SMTP failed:', err.message);
     const e = new Error(err.responseText || err.message || 'Failed to send quote email');
     e.status = 502;
     throw e;
