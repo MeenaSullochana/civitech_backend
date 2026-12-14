@@ -36,6 +36,7 @@ function present(s) {
     companyAddress: s.companyAddress,
     companyGstin: s.companyGstin,
     companyWebsite: s.companyWebsite,
+    companyLogo: s.companyLogo,
     defaultTaxPercent: s.defaultTaxPercent,
     defaultTaxLabel: s.defaultTaxLabel,
     defaultCurrency: s.defaultCurrency,
@@ -109,6 +110,7 @@ router.put('/', async (req, res) => {
   if (b.companyAddress !== undefined) s.companyAddress = String(b.companyAddress).trim();
   if (b.companyGstin !== undefined) s.companyGstin = String(b.companyGstin).trim();
   if (b.companyWebsite !== undefined) s.companyWebsite = String(b.companyWebsite).trim();
+  if (b.companyLogo !== undefined) s.companyLogo = String(b.companyLogo).trim();
   if (b.defaultTaxPercent !== undefined) {
     const n = Number(b.defaultTaxPercent);
     if (!Number.isFinite(n) || n < 0 || n > 100) return res.status(400).json({ message: 'Tax % must be 0–100' });

@@ -26,13 +26,18 @@ const settingsSchema = new mongoose.Schema(
     // Also import mail that Gmail filed under Spam
     includeSpam: { type: Boolean, default: false },
 
-    // Company profile used on quotations
-    companyName: { type: String, default: '', trim: true },
-    companyEmail: { type: String, default: '', trim: true },
-    companyPhone: { type: String, default: '', trim: true },
-    companyAddress: { type: String, default: '', trim: true },
+    // Company profile used on quotations / invoices
+    companyName: { type: String, default: 'Civitech India Pvt Ltd', trim: true },
+    companyEmail: { type: String, default: 'civitechin@gmail.com', trim: true },
+    companyPhone: { type: String, default: '+91 9840098890 / 8056013267 | Ph: 044-2660 2359', trim: true },
+    companyAddress: {
+      type: String,
+      default: '#7, Inner Circular Road, Near JJ Indoor Stadium, Kilpauk Garden, Chennai - 600 010.',
+      trim: true,
+    },
     companyGstin: { type: String, default: '', trim: true },
-    companyWebsite: { type: String, default: '', trim: true },
+    companyWebsite: { type: String, default: 'https://www.civitechindia.net/', trim: true },
+    companyLogo: { type: String, default: 'https://www.civitechindia.net/img/logo.jpg', trim: true },
     defaultTaxPercent: { type: Number, default: 18 },
     defaultTaxLabel: { type: String, default: 'GST' },
     defaultCurrency: { type: String, default: 'INR' },

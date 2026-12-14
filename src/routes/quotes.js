@@ -58,12 +58,15 @@ function present(quote, company) {
 
 function companyFrom(s) {
   return {
-    name: s.companyName || 'Your Company',
-    email: s.companyEmail || s.enquiryEmail || '',
-    phone: s.companyPhone || '',
-    address: s.companyAddress || '',
+    name: s.companyName || 'Civitech India Pvt Ltd',
+    email: s.companyEmail || s.enquiryEmail || 'civitechin@gmail.com',
+    phone: s.companyPhone || '+91 9840098890 / 8056013267 | Ph: 044-2660 2359',
+    address:
+      s.companyAddress ||
+      '#7, Inner Circular Road, Near JJ Indoor Stadium, Kilpauk Garden, Chennai - 600 010.',
     gstin: s.companyGstin || '',
-    website: s.companyWebsite || '',
+    website: s.companyWebsite || 'https://www.civitechindia.net/',
+    logo: s.companyLogo || 'https://www.civitechindia.net/img/logo.jpg',
   };
 }
 
