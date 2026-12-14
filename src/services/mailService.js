@@ -1,11 +1,11 @@
 const { ImapFlow } = require('imapflow');
 const { simpleParser } = require('mailparser');
-const nodemailer = require('nodemailer');
 const sanitizeHtml = require('sanitize-html');
 
 const Settings = require('../models/Settings');
 const Enquiry = require('../models/Enquiry');
 const { decrypt } = require('../utils/crypto');
+const { deliverMail } = require('./outboundMail');
 
 const BATCH_SIZE = 100;
 
@@ -364,13 +364,6 @@ async function sendReply(enquiry, { subject, message, adminName }) {
   const settings = await Settings.get();
   ensureConfigured(settings);
 
-  const transporter = nodemailer.createTransport({
-    host: settings.smtpHost,
-    port: settings.smtpPort,
-    secure: settings.smtpPort === 465,
-    auth: { user: settings.enquiryEmail, pass: decrypt(settings.appPasswordEnc) },
-  });
-
   const finalSubject = subject?.trim() || (/^re:/i.test(enquiry.subject) ? enquiry.subject : `Re: ${enquiry.subject}`);
   const isRealId = (id) => typeof id === 'string' && id.startsWith('<');
 
@@ -380,7 +373,7 @@ async function sendReply(enquiry, { subject, message, adminName }) {
   const lastId = chain[chain.length - 1];
   let info;
   try {
-    info = await transporter.sendMail({
+    info = await deliverMail(settings, {
       from: settings.enquiryEmail,
       to: enquiry.fromName ? `"${enquiry.fromName.replace(/"/g, '')}" <${enquiry.fromEmail}>` : enquiry.fromEmail,
       subject: finalSubject,
@@ -390,7 +383,7 @@ async function sendReply(enquiry, { subject, message, adminName }) {
     });
   } catch (err) {
     const e = new Error(humanizeError(err));
-    e.status = 502;
+    e.status = err.status || 502;
     throw e;
   }
 

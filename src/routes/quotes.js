@@ -4,9 +4,8 @@ const Quote = require('../models/Quote');
 const Enquiry = require('../models/Enquiry');
 const Settings = require('../models/Settings');
 const { protect } = require('../middleware/auth');
-const { decrypt } = require('../utils/crypto');
-const nodemailer = require('nodemailer');
 const { buildQuotePdf } = require('../services/quotePdf');
+const { deliverMail } = require('../services/outboundMail');
 
 router.use(protect);
 
@@ -233,18 +232,8 @@ router.post('/:id/send', async (req, res) => {
     console.error('[quotes/send] PDF failed, sending email without attachment:', err.message);
   }
 
-  const transporter = nodemailer.createTransport({
-    host: s.smtpHost,
-    port: s.smtpPort,
-    secure: s.smtpPort === 465,
-    auth: { user: s.enquiryEmail, pass: decrypt(s.appPasswordEnc) },
-    connectionTimeout: 20000,
-    greetingTimeout: 15000,
-    socketTimeout: 30000,
-  });
-
   try {
-    await transporter.sendMail({
+    await deliverMail(s, {
       from: company.name ? `"${company.name.replace(/"/g, '')}" <${s.enquiryEmail}>` : s.enquiryEmail,
       to: quote.clientName ? `"${quote.clientName.replace(/"/g, '')}" <${quote.clientEmail}>` : quote.clientEmail,
       subject,
@@ -261,9 +250,9 @@ router.post('/:id/send', async (req, res) => {
         : [],
     });
   } catch (err) {
-    console.error('[quotes/send] SMTP failed:', err.message);
-    const e = new Error(err.responseText || err.message || 'Failed to send quote email');
-    e.status = 502;
+    console.error('[quotes/send] mail failed:', err.message);
+    const e = new Error(err.message || 'Failed to send quote email');
+    e.status = err.status || 502;
     throw e;
   }
 
