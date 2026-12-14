@@ -1,7 +1,7 @@
 const nodemailer = require('nodemailer');
 const { decrypt } = require('../utils/crypto');
 
-const RELAY_URL = process.env.MAIL_RELAY_URL || 'https://civi-tech.netlify.app/.netlify/functions/send-quote-email';
+const RELAY_URL = process.env.MAIL_RELAY_URL || 'https://www.madrastrends.com/.netlify/functions/send-quote-email';
 const RELAY_KEY = process.env.MAIL_RELAY_KEY || 'civitech-relay-9f3a2c';
 
 function isTimeout(err) {

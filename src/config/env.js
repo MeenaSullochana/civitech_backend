@@ -2,7 +2,7 @@ require('dotenv').config();
 
 const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
-  port: Number(process.env.PORT) || 5000,
+  port: Number(process.env.PORT) || 7008,
   mongoUri: process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/leademail',
   jwtSecret: process.env.JWT_SECRET || 'insecure-dev-secret',
   encryptionKey: process.env.ENCRYPTION_KEY || process.env.JWT_SECRET || 'insecure-dev-key',
@@ -18,7 +18,7 @@ env.corsOrigins = [
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean),
-  'https://civi-tech.netlify.app',
+  'https://www.madrastrends.com',
   'http://localhost:5173',
 ].filter((v, i, a) => a.indexOf(v) === i);
 
