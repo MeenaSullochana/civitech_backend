@@ -6,6 +6,7 @@ const Settings = require('../models/Settings');
 const { protect } = require('../middleware/auth');
 const { decrypt } = require('../utils/crypto');
 const nodemailer = require('nodemailer');
+const { buildQuotePdf } = require('../services/quotePdf');
 
 router.use(protect);
 
@@ -85,26 +86,30 @@ function quoteEmailText(quote, company) {
     '',
     `Dear ${quote.clientName || 'Customer'},`,
     '',
-    quote.intro || 'Please find our quotation below.',
+    quote.intro || 'Please find our quotation attached as a PDF.',
     '',
-    ...quote.items.map(
-      (it, i) =>
-        `${i + 1}. ${it.description} — ${it.quantity} ${it.unit} × ${formatMoney(it.rate, quote.currency)} = ${formatMoney(
-          money(it.quantity * it.rate),
-          quote.currency
-        )}`
-    ),
-    '',
-    `Subtotal: ${formatMoney(quote.subtotal, quote.currency)}`,
+    `Total: ${formatMoney(quote.total, quote.currency)}`,
   ];
-  if (quote.discountAmount) lines.push(`Discount (${quote.discountPercent}%): -${formatMoney(quote.discountAmount, quote.currency)}`);
-  if (quote.taxAmount) lines.push(`${quote.taxLabel} (${quote.taxPercent}%): ${formatMoney(quote.taxAmount, quote.currency)}`);
-  lines.push(`Total: ${formatMoney(quote.total, quote.currency)}`, '');
   if (quote.validUntil) lines.push(`Valid until: ${new Date(quote.validUntil).toLocaleDateString('en-IN')}`);
-  if (quote.terms) lines.push('', 'Terms:', quote.terms);
-  if (quote.notes) lines.push('', 'Notes:', quote.notes);
-  lines.push('', 'Regards,', company.name, company.email, company.phone);
+  lines.push('', 'The full quotation PDF is attached to this email.', '', 'Regards,', company.name, company.email, company.phone);
   return lines.filter((l) => l !== undefined).join('\n');
+}
+
+function quoteEmailHtml(quote, company) {
+  const name = quote.clientName || 'Customer';
+  return `
+    <div style="font-family:Arial,Helvetica,sans-serif;color:#111827;line-height:1.5;font-size:14px">
+      <p>Dear ${name},</p>
+      <p>${quote.intro || 'Please find our quotation attached as a PDF.'}</p>
+      <p><strong>Quotation:</strong> ${quote.number}<br/>
+      <strong>Total:</strong> ${formatMoney(quote.total, quote.currency)}
+      ${quote.validUntil ? `<br/><strong>Valid until:</strong> ${new Date(quote.validUntil).toLocaleDateString('en-IN')}` : ''}
+      </p>
+      <p>Please see the attached PDF for full details.</p>
+      <p>Regards,<br/>${company.name || ''}<br/>
+      ${company.email || ''}${company.phone ? `<br/>${company.phone}` : ''}</p>
+    </div>
+  `;
 }
 
 router.get('/', async (req, res) => {
@@ -221,6 +226,15 @@ router.post('/:id/send', async (req, res) => {
   const subject = req.body?.subject?.trim() || `${quote.title || 'Quotation'} ${quote.number}`;
   const message = req.body?.message?.trim() || quoteEmailText(quote, company);
 
+  let pdfBuffer;
+  try {
+    pdfBuffer = await buildQuotePdf(quote, company);
+  } catch (err) {
+    const e = new Error(err.message || 'Failed to generate quotation PDF');
+    e.status = 500;
+    throw e;
+  }
+
   const transporter = nodemailer.createTransport({
     host: s.smtpHost,
     port: s.smtpPort,
@@ -234,6 +248,14 @@ router.post('/:id/send', async (req, res) => {
       to: quote.clientName ? `"${quote.clientName.replace(/"/g, '')}" <${quote.clientEmail}>` : quote.clientEmail,
       subject,
       text: message,
+      html: quoteEmailHtml(quote, company),
+      attachments: [
+        {
+          filename: `${quote.number || 'quotation'}.pdf`,
+          content: pdfBuffer,
+          contentType: 'application/pdf',
+        },
+      ],
     });
   } catch (err) {
     const e = new Error(err.responseText || err.message || 'Failed to send quote email');
