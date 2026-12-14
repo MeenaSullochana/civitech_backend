@@ -11,7 +11,7 @@ services:
       - key: NODE_ENV
         value: production
       - key: CLIENT_URL
-        value: https://www.madrastrends.com
+        value: https://www.madrastrends.com,https://civi-tech.netlify.app
       - key: MONGODB_URI
         sync: false
       - key: JWT_SECRET

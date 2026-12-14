@@ -19,6 +19,7 @@ env.corsOrigins = [
     .map((s) => s.trim())
     .filter(Boolean),
   'https://www.madrastrends.com',
+  'https://civi-tech.netlify.app',
   'http://localhost:5173',
 ].filter((v, i, a) => a.indexOf(v) === i);
 

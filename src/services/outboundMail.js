@@ -1,7 +1,11 @@
 const nodemailer = require('nodemailer');
 const { decrypt } = require('../utils/crypto');
 
-const RELAY_URL = process.env.MAIL_RELAY_URL || 'https://www.madrastrends.com/.netlify/functions/send-quote-email';
+const RELAY_URLS = [
+  process.env.MAIL_RELAY_URL,
+  'https://civi-tech.netlify.app/.netlify/functions/send-quote-email',
+  'https://www.madrastrends.com/.netlify/functions/send-quote-email',
+].filter((v, i, a) => v && a.indexOf(v) === i);
 const RELAY_KEY = process.env.MAIL_RELAY_KEY || 'civitech-relay-9f3a2c';
 
 function isTimeout(err) {
@@ -38,48 +42,50 @@ async function sendSmtp(settings, mail) {
 }
 
 async function sendRelay(settings, mail) {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 25000);
-  try {
-    const res = await fetch(RELAY_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-relay-key': RELAY_KEY,
-      },
-      signal: ctrl.signal,
-      body: JSON.stringify({
-        user: settings.enquiryEmail,
-        pass: decrypt(settings.appPasswordEnc),
-        from: mail.from,
-        to: mail.to,
-        subject: mail.subject,
-        text: mail.text,
-        html: mail.html,
-        attachments: (mail.attachments || []).map((a) => ({
-          filename: a.filename,
-          contentType: a.contentType,
-          contentBase64: Buffer.isBuffer(a.content) ? a.content.toString('base64') : Buffer.from(a.content || '').toString('base64'),
-        })),
-      }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      const e = new Error(data.message || `Mail relay failed (${res.status})`);
-      e.status = 502;
-      throw e;
+  const payload = JSON.stringify({
+    user: settings.enquiryEmail,
+    pass: decrypt(settings.appPasswordEnc),
+    from: mail.from,
+    to: mail.to,
+    subject: mail.subject,
+    text: mail.text,
+    html: mail.html,
+    attachments: (mail.attachments || []).map((a) => ({
+      filename: a.filename,
+      contentType: a.contentType,
+      contentBase64: Buffer.isBuffer(a.content) ? a.content.toString('base64') : Buffer.from(a.content || '').toString('base64'),
+    })),
+  });
+
+  let last;
+  for (const url of RELAY_URLS) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 20000);
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-relay-key': RELAY_KEY,
+        },
+        signal: ctrl.signal,
+        body: payload,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        last = new Error(data.message || `Mail relay failed (${res.status})`);
+        last.status = 502;
+        continue;
+      }
+      return data;
+    } catch (err) {
+      last = err.name === 'AbortError' ? new Error('Email relay timed out. Try again in a minute.') : err;
+      last.status = 502;
+    } finally {
+      clearTimeout(timer);
     }
-    return data;
-  } catch (err) {
-    if (err.name === 'AbortError') {
-      const e = new Error('Email relay timed out. Try again in a minute.');
-      e.status = 502;
-      throw e;
-    }
-    throw err;
-  } finally {
-    clearTimeout(timer);
   }
+  throw last || new Error('Failed to send email');
 }
 
 /**
